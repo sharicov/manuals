@@ -29551,7 +29551,31 @@ Give the rule a name, like “Allow ICMPv4”, and click Finish.</pre>
 icacls D:\ /reset /T /C
 ```
 
-When entering folder asking for administrative permission and vhdx is  not bootable</pre>
+When entering folder asking for administrative permission and vhdx is  not bootable
+
+Fix recycle bin
+
+
+```
+takeown /f "D:\$Recycle.Bin" /r /d y
+icacls "D:\$Recycle.Bin" /grant administrators:F /t /c /q
+```
+
+Optional
+
+
+```
+rd /s /q "D:\$Recycle.Bin"
+```
+
+Recommended to run
+
+
+```
+chkdsk D: /f
+```
+
+</pre>
 </div>
 <div tags="" title="Fixing Grub Boot from emergency shell">
 <pre>CachyOS Ventoy Boot Recovery — Starting from Emergency Shell
