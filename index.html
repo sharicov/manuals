@@ -43831,6 +43831,22 @@ If cannot write into share folder use noperm
 ```
 sudo mount -t cifs -o vers=3.1.1,username=sharicov,uid=1000,gid=1000,noperm //192.168.1.44/usb /mnt/r4s/
 ```
+
+!!fstab version
+
+
+```
+sudo nano /etc/fstab
+```
+
+
+Add (set password)
+
+
+```
+/192.168.1.44/usb /mnt/r4s cifs vers=3.1.1,username=sharicov,password=YOUR_PASSWORD,uid=1000,gid=1000,noperm,_netdev,nofail 0 0
+```
+
 </pre>
 </div>
 <div tags="" title="mount unmount to proxmox lxc container">
