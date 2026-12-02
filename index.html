@@ -65239,7 +65239,113 @@ add before ''exit 0''
 </pre>
 </div>
 <div tags="" title="Seafile docker installation by version (v14)">
-<pre>https://manual.seafile.com/14.0/setup/setup_ce_by_docker/</pre>
+<pre>https://manual.seafile.com/14.0/setup/setup_ce_by_docker/
+
+In folder where all containers reside (''default /opt/'') 
+
+In this example ''/mnt/t7/containers''
+
+Container files in ''/mnt/t7/containers/seafile/files''
+
+
+
+```
+mkdir -p seafile/files
+cd /opt/seafile
+
+wget -O .env https://manual.seafile.com/14.0/repo/docker/ce/env
+wget https://manual.seafile.com/14.0/repo/docker/ce/seafile-server.yml
+wget https://manual.seafile.com/14.0/repo/docker/seadoc.yml
+wget https://manual.seafile.com/14.0/repo/docker/caddy.yml
+
+nano .env
+```
+
+Modify to be
+
+
+```
+## Persistent Storage
+BASIC_STORAGE_PATH=./files
+
+SEAFILE_SERVER_HOSTNAME=seafile.sharicov.dedyn.io
+
+JWT_PRIVATE_KEY=SetYourKey
+
+SEAFILE_MYSQL_DB_PASSWORD=SetYourPassword
+
+## Database root password, Used to create Seafile users
+INIT_SEAFILE_MYSQL_ROOT_PASSWORD=ROOT_PASSWORD
+
+INIT_SEAFILE_ADMIN_EMAIL=me@example.com
+INIT_SEAFILE_ADMIN_PASSWORD=SetYourPassword
+```
+
+Run docker compose
+
+
+```
+ docker compose --env-file .env up -d
+```
+
+
+
+
+!!Troubleshoot
+
+Possible need to add to .env
+
+
+```
+CSRF_TRUSTED_ORIGINS=https://seafile.sharicov.dedyn.io
+```
+
+If there is error creating the container check for supported CPU architecture
+
+
+```
+ docker manifest inspect seafileltd/seafile-mc:14.0.9
+```
+
+If your architecture appears, it's supported
+
+Example output with arm64
+
+
+```
+{
+   "schemaVersion": 2,
+   "mediaType": "application/vnd.docker.distribution.manifest.list.v2+json",
+   "manifests": [
+      {
+         "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+         "size": 3265,
+         "digest": "sha256:ce38cc48722882225f789fe9ab4e88e77e9a0e68d941287e65a3b4ac2a1f0848",
+         "platform": {
+            "architecture": "arm64",
+            "os": "linux",
+            "variant": "v8"
+         }
+      },
+      {
+         "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+         "size": 3265,
+         "digest": "sha256:61cabec327c2401258cf814a3c5aaa7323d07ef02551bb032508a263d5c874a4",
+         "platform": {
+            "architecture": "amd64",
+            "os": "linux"
+         }
+      }
+   ]
+}
+```
+
+specify ''version ''rather than l''''atest
+
+```
+SEAFILE_IMAGE=seafileltd/seafile-mc:14.0.9
+```
+</pre>
 </div>
 <div tags="" title="Search through yay packages">
 <pre>```
