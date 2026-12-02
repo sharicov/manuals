@@ -65333,8 +65333,18 @@ docker restart seafile
 
 !!Ports
 
-If ports 80 and 443 are occupied change seafile ports
+If port 80 is occupied change seafile ports
 
+
+&lt;&lt;&lt;
+check if port is used before setting with 
+
+
+```
+ss -tlnp | grep 80
+```
+
+&lt;&lt;&lt;
 
 ```
 nano -c seafile-server.yml
@@ -65402,6 +65412,17 @@ nano -c seadoc.yml
 ```
 
 Unhash port to look like follows (ex. port 8089)
+
+
+&lt;&lt;&lt;
+check if port is used before setting with 
+
+
+```
+ss -tlnp | grep 8089
+```
+
+&lt;&lt;&lt;
 
 
 ```
@@ -65502,14 +65523,23 @@ Delete caddy block (using NPM instead)
       - ${COLLABORA_PORT:-6232}:${COLLABORA_PORT:-6232}
 ```
 
-Adjust expose: to look like this: (if 9980 used, use 9981:9980
+Adjust expose: to look like this: (ex. 9981 instead of default 9980)
 
+&lt;&lt;&lt;
+check if port is used before setting with 
+
+
+```
+ss -tlnp | grep 8089
+```
+
+&lt;&lt;&lt;
 
 ```
     expose:
       - 9980
     ports:
-      - "9980:9980"
+      - "9981:9980"
 ```
 
 Replace - server name line to be
