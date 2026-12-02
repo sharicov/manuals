@@ -65574,6 +65574,9 @@ sleep 60
 docker ps --format '{{.Names}}\t{{.Ports}}' | grep -E 'seafile|collabora'
 ```
 
+!!NPM Collabora update
+
+create the NPM proxy host for collabora.sharicov.dedyn.io (http, 192.168.1.44, port 9980, Websockets on, wildcard cert with Force SSL and HTTP/2, and the two timeout lines in the gear tab). After that, open https://collabora.sharicov.dedyn.io/hosting/discovery to check that it returns XML.
 
 !!Troubleshoot
 
