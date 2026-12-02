@@ -65240,7 +65240,7 @@ add before ''exit 0''
 <div tags="" title="Seafile docker installation by version (seafile v14) v9 - working">
 <pre>''Documentation'': https://manual.seafile.com/14.0/setup/setup_ce_by_docker/
 
-!!!Default ports: ''80, 443''
+!!!Default ports: ''80, 9080''
 
 Install utils to use dig command
 
@@ -65502,7 +65502,7 @@ Delete caddy block (using NPM instead)
       - ${COLLABORA_PORT:-6232}:${COLLABORA_PORT:-6232}
 ```
 
-Adjust expose: to look like this:
+Adjust expose: to look like this: (if 9980 used, use 9981:9980
 
 
 ```
