@@ -65216,7 +65216,27 @@ wget -O .env https://manual.seafile.com/14.0/repo/docker/ce/env
 wget https://manual.seafile.com/14.0/repo/docker/ce/seafile-server.yml
 wget https://manual.seafile.com/14.0/repo/docker/seadoc.yml
 #Caddy not needed, using NPM# wget https://manual.seafile.com/14.0/repo/docker/caddy.yml
+```
 
+!!!Check available architectures for specific build
+
+```
+docker manifest inspect seafileltd/seafile-mc:14.0.9| grep architecture
+```
+
+Example of build 14.0.9 having arm64 build and 14.0.10 not having it
+
+```
+root@r4s:/mnt/t7/containers/seafile# docker manifest inspect seafileltd/seafile-mc:14.0.9| grep architecture
+            "architecture": "arm64",
+            "architecture": "amd64",
+root@r4s:/mnt/t7/containers/seafile# docker manifest inspect seafileltd/seafile-mc:14.0.11| grep architecture
+            "architecture": "amd64",
+```
+
+Edit .env file 
+
+```
 nano .env
 ```
 
