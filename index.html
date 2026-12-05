@@ -65891,9 +65891,27 @@ rclone mount  seafile:/My\ Library /mnt/seafile/&amp;
 mc /mnt/seafile
 ```
 
-!!Rclone mount permanently in fstab
+!!Rclone mount permanent in fstab
 
-After setting up and testing rclone seafile 
+Prerequisites
+
+
+
+```
+# Install rclone (Arch)
+sudo pacman -S rclone
+```
+
+
+
+```
+# Configure the seafile remote (once, as your user)
+rclone config
+# → confirm config path: /home/sharicov/.config/rclone/rclone.conf
+```
+
+
+1. Create mount point, cache dir, and mount helper
 
 
 
@@ -65904,43 +65922,56 @@ sudo ln -sf /usr/bin/rclone /sbin/mount.rclone
 ```
 
 
+2. Enable FUSE allow_other
+
+
+
 ```
 sudo nano /etc/fuse.conf
 ```
 
-Unhash
+
+Add/uncomment:
+
 
 
 ```
 user_allow_other
 ```
 
-Edit fstab
+
+3. Add the fstab entry
+
 
 
 ```
 sudo nano /etc/fstab
 ```
 
-Add 
+
+Append (single line):
+
 
 
 ```
 seafile:/My\040Library /mnt/seafile rclone rw,noauto,nofail,_netdev,x-systemd.automount,allow_other,args2env,vfs_cache_mode=writes,config=/home/sharicov/.config/rclone/rclone.conf,cache_dir=/var/cache/rclone 0 0
 ```
 
-Mount and test
+4. Apply and test
+
 
 ```
+
 sudo systemctl daemon-reload
 sudo mount /mnt/seafile
 ls /mnt/seafile/
 ```
 
-Unmount/remount
+Unmount / remount helpers
 
 
 ```
+
 # Clean unmount
 sudo fusermount3 -uz /mnt/seafile
 
