@@ -24829,7 +24829,7 @@ artitux v1.1.5
   CPUs         ok    16 available
 ```
 
-Run game
+Run game - working proton 14
 
 
 ```
@@ -24841,7 +24841,7 @@ GAMEID=umu-rayman \
 /home/sharicov/.local/bin/artitux umu-run "/your/path/RaymanLegendsRetold.exe"
 ```
 
-Alternative, sometimes working
+Alternative, sometimes working proton 17
 
 ```
 WINEPREFIX=$HOME/Games/umu/rayman \
@@ -24851,6 +24851,28 @@ GAMEID=umu-rayman \
 ```
 
 
+!!Download GE-Proton-14
+
+
+
+```
+# Download the compressed package
+curl -LO https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-14/GE-Proton11-14-x86_64.tar.gz
+
+# Extract to Steam's compatibility tools directory
+tar -xf GE-Proton11-14-x86_64.tar.gz -C ~/.local/share/Steam/compatibilitytools.d/
+```
+
+
+ Confirm the Path is Correct
+
+Verify whether the extraction was successful and the directory name is correct:
+bash
+
+
+```
+ls ~/.local/share/Steam/compatibilitytools.d/ | grep 11-14
+```
 </pre>
 </div>
 <div tags="" title="Deskflow software kvm - work in progress">
