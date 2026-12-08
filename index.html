@@ -41774,6 +41774,8 @@ Switch artitux on (Enable Denuvo Bypass)
 ```
 
 # 1. Unload KVM modules (unload the specific one first, then the base)
+sudo systemctl stop libvirtd 
+sudo systemctl stop libvirtd.socket libvirtd-ro.socket libvirtd-admin.socket
 sudo modprobe -r kvm_amd kvm
 
 # 2. Load the Artitux CPUID emulation module
