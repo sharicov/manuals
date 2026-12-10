@@ -36092,14 +36092,76 @@ cd hype
 
 ./bin/install-dev
 ```
-Run from CLI
+!!Run from CLI
 
 
 ```
 ./build/hype open examples/welcome.md
 ```
 
+!!Add 100 themes
 
+
+```
+# 1. Clone the repository (depth 1 to save space, as backgrounds are very large)
+git clone --depth 1 https://github.com/bjarneo/100-themes ~/.local/share/100-themes
+
+# 2. Enter the directory and run the installation script to install all variants
+cd ~/.local/share/100-themes
+./install.sh --all
+
+```
+
+
+!!Manual  themes not recommended
+
+```
+
+
+mkdir -p ~/.config/omarchy/themes/my-custom-theme/
+
+nano ~/.config/omarchy/themes/my-custom-theme/colors.toml
+```
+
+
+add
+
+
+
+```
+mode = "dark"
+background = "#14140e"
+foreground = "#e6e2d8"
+accent = "#d8d479"
+selection = "#494739"
+muted = "#949180"
+
+# ANSI colors (mapped from your term0-term15)
+color0 = "#353433"
+color1 = "#b08d00"
+color2 = "#d5d151"
+color3 = "#fbe864"
+color4 = "#9eb277"
+color5 = "#cfa443"
+color6 = "#c7d07b"
+color7 = "#dfd8c0"
+color8 = "#a8a390"
+color9 = "#cca400"
+color10 = "#e7e34a"
+color11 = "#fff5bc"
+color12 = "#bdc59c"
+color13 = "#dfbb67"
+color14 = "#dae282"
+color15 = "#ffffff"
+
+# Optional named colors
+red = "#daae3b"
+green = "#dde786"
+yellow = "#faf2be"
+blue = "#75cf9d"
+magenta = "#ffad7f"
+cyan = "#d4e89c"
+```
 
 
 </pre>
