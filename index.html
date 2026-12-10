@@ -36110,9 +36110,12 @@ sudo pacman -S --needed base-devel cmake qt6-base qt6-declarative qt6-multimedia
 
 
 ```
-git clone https://github.com/omacom/hype.git
+mkdir -p ~/.config/pacman
+echo "OPTIONS+=(!lto)" &gt;&gt; ~/.config/pacman/makepkg.conf
+RUSTFLAGS="-Clinker=gcc" paru -S hype
+git clone https://aur.archlinux.org/hype.git
 cd hype
-./bin/build
+RUSTFLAGS="-Clinker=gcc" makepkg -si
 ```
 </pre>
 </div>
