@@ -73367,6 +73367,15 @@ source .venv/bin/activate.fish
 pip install trex-ocr
 ```
 
+Make visible in Caelestia launcher menu
+
+```
+
+mkdir -p ~/.local/share/applications
+printf '%s\n' '[Desktop Entry]' 'Name=TRex OCR' 'Type=Application' 'Exec=/home/sharicov/.venv/bin/trex' 'Terminal=false' 'Categories=Utility;' &gt; ~/.local/share/applications/trex.desktop
+```
+
+
 !!Usage
 
 Decode QR code and open if it's a URL
