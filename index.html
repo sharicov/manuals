@@ -71914,16 +71914,119 @@ history | tac
 </pre>
 </div>
 <div tags="" title="Tailremote - remote for linux using web browser android over tailscale">
-<pre>site: https://github.com/LewisOrton/tailremote
+<pre>created: 20261218103500000
+modified: 20261218103500000
+tags: Linux Omarchy Tailscale [[Remote Desktop]] Hyprland
+title: Tailremote
+type: text/vnd.tiddlywiki
 
-Install:
+''Tailremote'' – remote desktop for Linux (Omarchy / Hyprland), used from a web browser on Android over Tailscale.
 
+Site: https://github.com/LewisOrton/tailremote
+
+!! Prerequisites (one time)
+
+!!! On the host (gamer)
+
+```
+sudo pacman -S tailscale
+sudo systemctl enable --now tailscaled
+sudo tailscale up --operator=$USER
+```
+
+`--operator=$USER` matters: the Tailremote host runs as a normal user and needs it to configure `tailscale serve`. If Tailscale is already up, run this instead:
+
+```
+sudo tailscale set --operator=$USER
+```
+
+!!! In the Tailscale admin console
+
+Open https://console.tailscale.com/admin/dns and:
+
+# Enable ''MagicDNS''
+# Under ''HTTPS Certificates'' click ''Enable HTTPS''
+
+&lt;&lt;&lt;
+Without HTTPS certificates Tailremote shows `NetworkError: tailscale serve failed (exit -1)`. This step is the real fix for that error.
+&lt;&lt;&lt;
+
+!!! On the phone
+
+Install the Tailscale app on Android and log in to the ''same tailnet'' as the host.
+
+!! Install
 
 ```
 yay -S tailremote
 systemctl --user enable --now tailremote-host.service
 ```
-Scan qr code on phone and open link in browser</pre>
+
+!! Verify
+
+```
+tailremote status
+tailscale serve status
+```
+
+Good result:
+
+* `tailremote status`: no `NetworkError` line, `Status: Running`
+* `tailscale serve status`: `https://gamer.&lt;tailnet&gt;.ts.net:7443` proxying to `http://127.0.0.1:7442`
+
+!! Connect
+
+# Run `tailremote` on the host to open the Hub with the QR code (or `tailremote url` to print the link)
+# Scan the QR code on the phone and open the link in the browser
+# The first connection can take a few seconds while Tailscale issues the HTTPS certificate
+
+!! Troubleshooting
+
+|!Symptom |!Cause |!Fix |
+|`NetworkError: tailscale serve failed (exit -1)` |HTTPS certificates disabled on the tailnet (`tailscale serve` waits on an "enable" link and gets killed) |Enable MagicDNS + HTTPS in the admin console, then reset (see below) |
+|`tailscale serve status` → `No serve config` and operator is empty |User is not the Tailscale operator |`sudo tailscale set --operator=$USER` |
+|`tailscale cert ...` → `your Tailscale account does not support getting TLS certs` |HTTPS certificates disabled |Enable HTTPS in the admin console |
+|`tailremote up` → `Failed to start HTTP server on port 7442` |Host already running as the systemd service |Harmless. Don't run `tailremote up`, use `tailremote status` / `tailremote url` |
+|Laggy stream |Traffic going via DERP relay instead of direct |Check `tailscale status` and `tailscale netcheck`; enable UPnP / NAT-PMP or forward UDP 41641 on the router |
+
+!!! Reset after fixing Tailscale
+
+```
+tailscale serve reset
+systemctl --user restart tailremote-host
+sleep 5; tailremote status | grep Network; tailscale serve status
+```
+
+!!! Useful checks
+
+```
+tailscale debug prefs | grep -i operator      # should show your user
+ss -ltnp | grep 7442                          # should show tailremote
+journalctl --user -u tailremote-host.service -n 50 --no-pager
+```
+
+!!! Firewall (ufw on Omarchy), only if the phone cannot connect
+
+```
+sudo ufw allow in on tailscale0
+```
+
+!! Fallback: LAN without Tailscale
+
+Direct mode serves a token-protected page on port 7444:
+
+```
+tailremote direct on
+sudo ufw allow 7444/tcp      # if ufw blocks it
+tailremote url
+```
+
+!! Notes for gamer
+
+* GPU: AMD RX 6900 XT, encoder = VA-API (Mesa), H.265 + H.264. Nothing extra to install. NVENC only applies to NVIDIA cards.
+* Screen capture: native Hyprland capture, both monitors detected (LG ultrawide 2560x1080 and Hisense 4K)
+* Audio: PipeWire
+</pre>
 </div>
 <div tags="" title="Tailscale access to home subnets Unraid or 96 v5">
 <pre>Source: https://www.youtube.com/watch?v=tCsl9OXQ3q8
