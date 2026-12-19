@@ -2484,6 +2484,8 @@ Error message and password prompt
 
 <li>waybackpack download site from webarchive v4</li>
 
+<li>Waydroid on Arch (Hyprland / Caelestia)</li>
+
 <li>Wazuh add user</li>
 
 <li>wazuh agent on proxmox host</li>
@@ -12712,7 +12714,7 @@ wettyoss/wetty                               latest             88a037bc5b60   1
 <div status="complete" title="$:/Import">
 <pre>The following tiddlers were imported:
 
-# [[Ollama ROCm on RX 6900 XT - CPU fallback fix (libggml-base.so.1 mismatch) v1]]</pre>
+# [[Waydroid on Arch (Hyprland / Caelestia)]]</pre>
 </div>
 <div title="$:/isEncrypted">
 <pre>no</pre>
@@ -27656,8 +27658,7 @@ Restart Edge
 </pre>
 </div>
 <div tags="" title="Emergency reboot linux (unraid) from terminal passing magic keys">
-<pre>
-```
+<pre>```
 echo s &gt; /proc/sysrq-trigger     # emergency sync: writes out everything it can
 sleep 5
 echo u &gt; /proc/sysrq-trigger     # remount all filesystems read-only
@@ -79909,6 +79910,233 @@ for year in {2009..2015}; do
   waybackpack cooler-online.ru --from-date ${year}-01-01 --to-date ${year}-12-31 -d /mnt/unraid/n5105/Backup/Documents/cooler/ --delay 30 --ignore-errors --max-retries 10 --no-clobber
 done
 ```</pre>
+</div>
+<div created="20261219211500000" modified="20261219211500000" tags="Linux Arch Hyprland Waydroid Android Guide" title="Waydroid on Arch (Hyprland / Caelestia)" type="text/vnd.tiddlywiki">
+<pre>! Waydroid on Arch Linux with Hyprland (Caelestia)
+
+Run Android apps in a window on your Hyprland desktop with Waydroid. Hyprland is already a Wayland compositor, so ''you don't need Weston''. Guides written for X11 desktops (Cinnamon, XFCE, ...) use Weston only to give Waydroid a Wayland window to run in.
+
+&lt;&lt;&lt;
+''Don't use'' the `WAYLAND_DISPLAY=waydroid-0` prefix from Weston-based guides. On Hyprland it causes:
+`Wayland socket '/run/user/1000/waydroid-0' doesn't exist; are you running a Wayland compositor?`
+&lt;&lt;&lt;
+
+!! 1. Check that the kernel supports binder
+
+Waydroid needs the kernel's binder driver.
+
+```
+zgrep -E 'ANDROID_BINDER|ANDROID_BINDERFS' /proc/config.gz
+grep binder /proc/filesystems
+```
+
+You're fine if you see either of these:
+
+* `CONFIG_ANDROID_BINDER_IPC=y` (the older C driver), ''or''
+* `CONFIG_ANDROID_BINDER_IPC_RUST=y` (the newer Rust driver, which is the default in recent Arch kernels)
+
+and `nodev	binder` appears in `/proc/filesystems`.
+
+An empty `CONFIG_ANDROID_BINDER_DEVICES=""` is normal, because Waydroid creates its own binder devices.
+
+If you see neither driver, install `linux-zen` and `linux-zen-headers` and reboot into it. Or install `binder_linux-dkms` from the AUR together with your kernel's `-headers` package.
+
+!! 2. Install the packages
+
+```
+yay -S waydroid dnsmasq nftables
+```
+
+Optional:
+
+```
+yay -S python-pyclip          # clipboard sharing between Linux and Android
+yay -S kernel-modules-hook    # stops the "kernel updated, no reboot" breakage (see Troubleshooting)
+```
+
+!! 3. Enable the container service
+
+On Arch this service isn't started for you:
+
+```
+sudo systemctl enable --now waydroid-container
+```
+
+!! 4. Initialize Android with Google apps
+
+This downloads about 1 GB of system and vendor images. Add `-f` to force a fresh init if an earlier one failed.
+
+```
+sudo waydroid init -s GAPPS -f
+```
+
+To get Android without Google services, leave out `-s GAPPS`.
+
+!! 5. Start Android
+
+Open a terminal and run:
+
+```
+waydroid session start
+```
+
+When it says `Android with user 0 is ready`, open a ''second'' terminal and run:
+
+```
+waydroid show-full-ui
+```
+
+Android opens as a normal Hyprland window. The first boot takes you through the usual Android setup screens.
+
+!! Daily use
+
+After a reboot, you only need:
+
+```
+waydroid show-full-ui
+```
+
+This starts the session if it isn't already running. If it doesn't, run `waydroid session start` first.
+
+|!Task |!Command |
+|Start the session |`waydroid session start` |
+|Open the full Android UI |`waydroid show-full-ui` |
+|Stop Android |`waydroid session stop` |
+|Restart the container |`sudo systemctl restart waydroid-container` |
+|Install an APK |`waydroid app install /path/to/app.apk` |
+|List installed apps |`waydroid app list` |
+|Launch one app |`waydroid app launch com.package.name` |
+|Root shell inside Android |`sudo waydroid shell` |
+|View the logs |`waydroid log | tail -50` |
+
+!! Hyprland tweaks
+
+Add these to `hyprland.conf`. With Caelestia, put them in your user config overrides so shell updates don't overwrite them.
+
+Make the Waydroid window float instead of tiling:
+
+```
+windowrulev2 = float, class:^(Waydroid)$
+windowrulev2 = size 1280 800, class:^(Waydroid)$
+windowrulev2 = center, class:^(Waydroid)$
+```
+
+Keybind to open Android:
+
+```
+bind = SUPER, A, exec, waydroid show-full-ui
+```
+
+!! Clipboard sharing
+
+Install `python-pyclip`, then restart the session:
+
+```
+waydroid session stop
+waydroid session start
+```
+
+Text you copy on the desktop can then be pasted in Android, and the other way round.
+
+!! Play Store says "Device is not Play Protect certified"
+
+Open a root shell in Android:
+
+```
+sudo waydroid shell
+```
+
+Inside it, run:
+
+```
+ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_DATA=/data ANDROID_TZDATA_ROOT=/apex/com.android.tzdata ANDROID_I18N_ROOT=/apex/com.android.i18n sqlite3 /data/data/com.google.android.gsf/databases/gservices.db "select * from main where name = \"android_id\";"
+```
+
+Copy the number it prints, paste it into https://www.google.com/android/uncertified, and submit. Wait a few minutes, then restart Waydroid with `waydroid session stop` and `waydroid show-full-ui`.
+
+!! Troubleshooting
+
+!!! `RuntimeError: Command failed: % /usr/lib/waydroid/data/scripts/waydroid-net.sh start`
+
+Waydroid's network setup failed. To see the real error, run the script by hand and look at the lines before the cleanup:
+
+```
+sudo bash -x /usr/lib/waydroid/data/scripts/waydroid-net.sh start 2&gt;&amp;1 | grep -B15 "'\[' force = force"
+```
+
+|!Error in the output |!Cause |!Fix |
+|`nft ... Error: No such file or directory` |The kernel was updated and you haven't rebooted, so the running kernel's modules are gone |''Reboot'' (see below) |
+|`dnsmasq: command not found` |dnsmasq isn't installed |`sudo pacman -S dnsmasq` |
+|`dnsmasq: failed to create listening socket ... Address already in use` |Another DNS server is using port 53 or 67 |`sudo systemctl disable --now dnsmasq` (Waydroid starts its own copy), or stop libvirt, AdGuard, Pi-hole and similar |
+|`iptables` errors such as "can't initialize" |The script is using the wrong firewall backend |Set `LXC_USE_NFT="true"` in `/usr/lib/waydroid/data/scripts/waydroid-net.sh` |
+
+!!! Kernel updated but not rebooted (the most common cause on Arch)
+
+Check:
+
+```
+uname -r
+ls /usr/lib/modules/
+```
+
+If the version from `uname -r` (for example `7.3.8-arch1-1`) isn't listed in `/usr/lib/modules/` (which shows, for example, `7.3.9-arch1-1`), pacman replaced the kernel and deleted the running kernel's modules. The nftables modules can't load until you reboot.
+
+```
+reboot
+```
+
+To prevent this, install `kernel-modules-hook`. It keeps the running kernel's modules available until you reboot.
+
+If the versions match and `nft` still fails, load the modules by hand:
+
+```
+sudo modprobe -a nf_tables nft_chain_nat nft_masq nf_nat nft_ct
+```
+
+To load them at every boot:
+
+```
+printf 'nf_tables\nnft_chain_nat\nnft_masq\nnf_nat\nnft_ct\n' | sudo tee /etc/modules-load.d/waydroid.conf
+```
+
+!!! No internet inside Android while using ufw
+
+```
+sudo ufw allow 53
+sudo ufw allow 67
+sudo ufw default allow FORWARD
+```
+
+!!! Cleaning up after a failed start
+
+```
+waydroid session stop
+sudo /usr/lib/waydroid/data/scripts/waydroid-net.sh stop
+sudo systemctl restart waydroid-container
+```
+
+!!! `fish: Unknown command: weston`
+
+You don't need Weston on Hyprland. Skip that step. If you really want Weston, install it with `sudo pacman -S weston`.
+
+!! Uninstall completely
+
+```
+waydroid session stop
+sudo systemctl disable --now waydroid-container
+yay -Rns waydroid
+sudo rm -rf /var/lib/waydroid /etc/waydroid-extra ~/.local/share/waydroid ~/.local/share/applications/waydroid.*.desktop
+sudo rm -f /etc/modules-load.d/waydroid.conf
+```
+
+!! Alternative
+
+If an app doesn't work in Waydroid, `scrcpy` mirrors your real phone to the desktop instead, and you control it with the mouse and keyboard:
+
+```
+yay -S scrcpy
+```
+</pre>
 </div>
 <div tags="" title="Wazuh add user">
 <pre>Default user:admin
