@@ -366,6 +366,8 @@ Error message and password prompt
 
 <li>Backup and restore Steam proton Linux game saves including space optimization v6</li>
 
+<li>Backup and restore uncensored Qwen 4</li>
+
 <li>Backup armbian using ddbr x96</li>
 
 <li>backup rebuild EFI boot partition</li>
@@ -12720,7 +12722,7 @@ wettyoss/wetty                               latest             88a037bc5b60   1
 <div status="complete" title="$:/Import">
 <pre>The following tiddlers were imported:
 
-# [[Uncensored Qwen 4 on Arch Linux]]</pre>
+# [[Backup and restore uncensored Qwen 4]]</pre>
 </div>
 <div title="$:/isEncrypted">
 <pre>no</pre>
@@ -16257,6 +16259,209 @@ find . -type d -path "*/pfx/drive_c/windows" -print0 | xargs -0 -P 4 -I {} rm -r
 
 
 ```</pre>
+</div>
+<div created="20261223150000000" modified="20261223150000000" tags="Guide Linux [[Local AI]] Backup" title="Backup and restore uncensored Qwen 4" type="text/vnd.tiddlywiki">
+<pre>\rules except wikilink dash
+How to keep the ''Qwen4-35B-A3B Unbound'' model working if its download page or tools disappear. All commands are for the ''fish'' shell. See also [[Uncensored Qwen 4 on Arch Linux]].
+
+|!Backup folder|`/mnt/n5105/Backup/ai-uncensored/qwen4-unbound`|
+|!Space needed|About 40 GB|
+|!Tested|The model copy. The other steps have not been confirmed yet.|
+
+!! What is in the backup
+
+|!Folder|!Contents|!Needed?|
+|`model/`|The two `IQ4_XS` files, checksums, model page|Essential|
+|`tools/`|llama.cpp Docker image, Arch packages, source code, search tool|The Docker image is the important one|
+|`config/`|`qwen` commands, service, launcher entries, `mcp.json`|Saves time|
+
+!! Before every backup or restore
+
+Run this first in each new terminal. It sets the folder that all the other commands use.
+
+```
+mountpoint /mnt/n5105; and set -gx B /mnt/n5105/Backup/ai-uncensored/qwen4-unbound
+set -gx IMG ghcr.io/ggml-org/llama.cpp:server-vulkan
+test -n "$B"; and test -d $B; and echo "Ready: $B"
+```
+
+If it does not print `Ready:` with the full path, stop. The NAS is not connected, or the folder does not exist yet. For a first backup, create the folder with `mkdir -p $B`, but only after the first line says it is a mountpoint.
+
+! Backup
+
+!! 1. Copy and verify the model
+
+```
+mkdir -p $B/model $B/tools $B/config
+sudo pacman -S --needed rsync
+rsync -rt --partial --info=progress2 --exclude .cache ~/models/unbound/ $B/model/
+cd $B/model; and grep "IQ4_XS/" SHA256SUMS.txt | sha256sum -c
+```
+
+Both files must say `OK`. Then save the model page and licence:
+
+```
+hf download nokeepai/Qwen4-35B-A3B-Unbound-GGUF --include README.md --include "LICENSE*" --local-dir $B/model
+```
+
+!! 2. Save the llama.cpp Docker image
+
+It includes its own libraries, so it does not depend on Arch package versions.
+
+```
+sudo docker pull $IMG
+sudo docker run --rm --device /dev/dri $IMG --list-devices
+sudo docker save $IMG | zstd -T0 -o $B/tools/llama-server-vulkan.tar.zst
+```
+
+The second command should list the RX 6900 XT.
+
+!! 3. Save the packages, source and search tool
+
+```
+for p in (pacman -Q llama-cpp ggml ggml-vulkan | string replace ' ' '-')
+    set f /var/cache/pacman/pkg/$p-*.pkg.tar.zst
+    if set -q f[1]
+        cp -v $f $B/tools/
+    else
+        echo "Not in cache: $p"
+    end
+end
+
+git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama.cpp-src
+tar --zstd -cf $B/tools/llama.cpp-src.tar.zst -C /tmp llama.cpp-src
+uvx pip download duckduckgo-mcp-server -d $B/tools/search
+```
+
+!! 4. Save the configs
+
+```
+set files ~/.config/qwen4u ~/.config/fish/functions/qwen*.fish \
+    ~/.config/systemd/user/qwen4u.service ~/.local/bin/qwen* \
+    ~/.local/share/applications/archpost-qwen*.desktop
+for f in $files
+    test -e $f; and cp -rv $f $B/config/
+end
+```
+
+Also copy `archpost.sh` and an export of this wiki into `$B/config`.
+
+!! 5. Make checksums for the tools and configs
+
+Run this last, and again after changing anything in those two folders.
+
+```
+cd $B; and find tools config -type f -exec sha256sum {} + &gt; BACKUP_SHA256SUMS.txt
+du -sh $B/*
+```
+
+!! 6. Check the backup every few months
+
+```
+cd $B/model; and grep "IQ4_XS/" SHA256SUMS.txt | sha256sum -c
+cd $B; and sha256sum --quiet -c BACKUP_SHA256SUMS.txt; and echo "Tools and configs OK"
+```
+
+! Restore
+
+!! 1. Copy the model back
+
+You need about 35 GB free on the PC.
+
+```
+mkdir -p ~/models/unbound
+rsync -rt --partial --info=progress2 $B/model/ ~/models/unbound/
+cd ~/models/unbound; and grep "IQ4_XS/" SHA256SUMS.txt | sha256sum -c
+```
+
+Both files must say `OK`.
+
+!! 2. Put the configs back
+
+This overwrites existing files with the same names.
+
+```
+mkdir -p ~/.config/fish/functions ~/.config/systemd/user ~/.local/bin ~/.local/share/applications
+for f in $B/config/*
+    switch (basename $f)
+        case qwen4u
+            cp -rv $f ~/.config/
+        case '*.fish'
+            cp -v $f ~/.config/fish/functions/
+        case '*.service'
+            cp -v $f ~/.config/systemd/user/
+        case '*.desktop'
+            cp -v $f ~/.local/share/applications/
+        case 'qwen*'
+            cp -v $f ~/.local/bin/
+            chmod +x ~/.local/bin/(basename $f)
+    end
+end
+systemctl --user daemon-reload
+```
+
+!! 3. Get llama.cpp running
+
+Try these in order and stop at the first one that works.
+
+''A. Install from Arch.'' This is the normal way.
+
+```
+sudo pacman -Syu --needed llama-cpp ggml-vulkan
+llama-server --list-devices
+qwen
+```
+
+Then open http://127.0.0.1:8081.
+
+''B. Use the saved Docker image.'' Use this if the Arch version is gone or no longer runs the model. It needs Docker, but no internet.
+
+```
+zstd -dc $B/tools/llama-server-vulkan.tar.zst | sudo docker load
+sudo docker run --rm --device /dev/dri -v ~/models/unbound:/models:ro -p 127.0.0.1:8083:8083 $IMG \
+    -m /models/IQ4_XS/Qwen4-35B-A3B-Unbound-IQ4_XS-00001-of-00002.gguf \
+    --jinja -ngl 99 -ot per_layer_token_embd=CPU --n-cpu-moe 20 \
+    -fa on -c 65536 -ctk q8_0 -ctv q8_0 --parallel 1 \
+    --temp 0.7 --top-p 0.95 --top-k 20 --repeat-penalty 1.0 --reasoning off \
+    --host 0.0.0.0 --port 8083
+```
+
+Then open http://127.0.0.1:8083. Here `0.0.0.0` applies only inside the container. `-p 127.0.0.1` keeps it private to this PC.
+
+''C. Last resort.'' Install the saved Arch packages with `sudo pacman -U`, or build from the saved source. Old packages can fail against newer system libraries.
+
+!! 4. Restore web search (optional)
+
+Normally `uvx` downloads the search tool by itself. If it is no longer available:
+
+```
+uv tool install --no-index --find-links $B/tools/search duckduckgo-mcp-server
+```
+
+This can fail if the Python version has changed. Search always needs the internet and DuckDuckGo.
+
+! What could stop it working?
+
+|!If this happens|!Effect|!Protection|
+|Model page removed|None on your copy|`model/` backup|
+|llama.cpp removed or changed|Installed copy keeps working|Docker image|
+|Arch update breaks it|It may stop until fixed|Docker image|
+|Search tool or DuckDuckGo changes|Web search stops, chat still works|Use another search tool|
+|PC drive fails|Local copy lost|NAS backup|
+|NAS fails too|Everything lost|A second copy on an external drive|
+
+The model is a file on your own disk. It has no licence check, account or online switch, so it cannot be turned off remotely.
+
+!! Prove that it works offline
+
+Disconnect from the internet, run `qwen` and send a message. If it answers, normal chat does not depend on any online service. Use `qwen`, not `qwen_internet`.
+
+!! Rules to remember
+
+* Do not delete the copy on the PC until the NAS copy says `OK`.
+* A backup counts only after a restore has been tested.
+* Keep a second copy on an external drive, stored unplugged.
+</pre>
 </div>
 <div tags="" title="Backup armbian using ddbr x96">
 <pre>Create bootable USB with an Armbian image.
