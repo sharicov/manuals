@@ -1086,6 +1086,8 @@ Error message and password prompt
 
 <li>Immich unraid v9 work in progress</li>
 
+<li>Immich Upgrade Guide</li>
+
 <li>immich-go script for google takeout import to immich v1</li>
 
 <li>ImmortalWRT nanopi R4S v1</li>
@@ -12714,7 +12716,7 @@ wettyoss/wetty                               latest             88a037bc5b60   1
 <div status="complete" title="$:/Import">
 <pre>The following tiddlers were imported:
 
-# [[Waydroid on Arch (Hyprland / Caelestia)]]</pre>
+# [[Immich Upgrade Guide]]</pre>
 </div>
 <div title="$:/isEncrypted">
 <pre>no</pre>
@@ -37657,6 +37659,182 @@ If photos are not shown delete thumbnails manually and rebuild previews in immic
  docker exec immich rm -rf /photos/thumbs/*
 
 ```
+</pre>
+</div>
+<div tags="Immich Docker Homelab" title="Immich Upgrade Guide" type="text/vnd.tiddlywiki">
+<pre>\rules except wikilink
+Upgrade steps for Immich on ''r4s'' (`192.168.1.44`). Last used: v3 to v4.0.1 on 2026-12-23.
+
+! Setup
+
+|!Item |!Value |
+|Compose folder |`/mnt/t7/containers/immich-app` |
+|Database |`./postgres` (7.2 GB in Dec 2026) |
+|Photos |`/mnt/t7/immich` |
+|Automatic database dumps |`/mnt/t7/immich/backups` |
+|Direct address |`http://192.168.1.44:2283` |
+|Reverse proxy |Nginx Proxy Manager |
+
+! Upgrade
+
+!! 1. Read the release notes
+
+Check for breaking changes and compose file changes first: [[Immich releases|https://github.com/immich-app/immich/releases]]
+
+!! 2. Set the version and download
+
+Immich can keep running during the download.
+
+```
+cd /mnt/t7/containers/immich-app
+nano .env
+docker compose pull
+```
+
+In `.env`, set the new major version, for example `IMMICH_VERSION=v4`.
+
+!! 3. Stop Immich
+
+```
+docker compose down
+```
+
+''Do not use'' `down -v`. It deletes named volumes. Here that is only the machine learning model cache, but on another setup it could be the database.
+
+!! 4. Check the database folder and free space
+
+```
+grep -E 'IMMICH_VERSION|DB_DATA_LOCATION|UPLOAD_LOCATION' .env
+ls postgres | head
+du -sh postgres
+df -h /mnt/t7
+```
+
+* `DB_DATA_LOCATION` should be `./postgres`
+* The folder should contain `PG_VERSION`
+* Free space should be well above the size of `postgres`
+
+!! 5. Back up the database and start
+
+Change `v3` to the version you are upgrading ''from''. The backup folder must not already exist.
+
+```
+cp -a postgres postgres.bak-v3 &amp;&amp; docker compose up -d
+```
+
+This backs up the database only, not the photos.
+
+!! 6. Watch the log
+
+```
+docker compose logs -f immich-server
+```
+
+Ctrl+C leaves the log without stopping Immich. ''Do not restart'' while it is reindexing or migrating. Good signs:
+
+* `Reindexed clip_index` and `Reindexed face_index` (about 3 minutes in total for v4; not every upgrade reindexes)
+* `Finished running migrations`
+* `No schema drift detected`
+
+The "clustering: iteration" notices and the WASI warning are harmless.
+
+!! 7. Test
+
+```
+curl -i http://192.168.1.44:2283/api/server/ping
+```
+
+It should return `pong`. Then check:
+
+* [ ] The domain loads
+* [ ] Photos, albums and people are there
+* [ ] A phone upload works
+* [ ] Smart search returns results
+
+!! 8. Clean up after a week or so
+
+```
+rm -rf /mnt/t7/containers/immich-app/postgres.bak-v3
+```
+
+! Troubleshooting
+
+!! 502 Bad Gateway
+
+The proxy cannot reach Immich. Check that it is running:
+
+```
+docker compose ps -a
+```
+
+* ''No containers listed:'' run `docker compose up -d`
+* ''Still starting:'' wait for the migrations to finish
+* ''Ping returns pong, but the domain gives 502:'' in Nginx Proxy Manager, set the proxy host to `http`, `192.168.1.44`, port `2283`, with Websockets Support on
+
+!! Server keeps restarting
+
+```
+docker compose ps -a
+docker compose logs --tail=100 immich-server database
+```
+
+! Roll back
+
+Changing only the version number is not enough, because the database has already been migrated. Anything added since the backup will be missing from the restored database.
+
+```
+cd /mnt/t7/containers/immich-app
+docker compose down
+mv postgres postgres.failed
+cp -a postgres.bak-v3 postgres
+nano .env
+docker compose pull
+docker compose up -d
+```
+
+In `.env`, set the old version, for example `IMMICH_VERSION=v3`. Also undo any compose file changes made for the new version.
+
+! v4 notes
+
+* The mobile app must be v3 or newer
+* Postgres 14 still works, but moving to 19 is recommended
+* New shared links do not allow uploads by default
+* Full details: [[v4 migration guide|https://immich.app/blog/v4-migration]]
+
+!! To do: add the cache folder
+
+Add this under the `immich-server` volumes in `docker-compose.yml`, then run `docker compose up -d`:
+
+```
+      - ./cache:/cache
+```
+
+!! To do: upgrade to Postgres 19
+
+''Not yet done on this server.'' Reread the migration guide first.
+
+```
+cd /mnt/t7/containers/immich-app
+docker compose down
+cp -a postgres postgres.bak-pg14
+nano docker-compose.yml
+```
+
+Replace the whole `image:` line of the `database` service, including the old `@sha256` part:
+
+```
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade
+```
+
+Then start it and watch the log. Brief database connection errors are expected during the upgrade.
+
+```
+docker compose pull
+docker compose up -d
+docker compose logs -f database immich-server
+```
+
+To undo this, restore `postgres.bak-pg14` ''and'' put the old `image:` line back.
 </pre>
 </div>
 <div tags="" title="immich-go script for google takeout import to immich v1">
