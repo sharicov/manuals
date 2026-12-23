@@ -710,6 +710,8 @@ Error message and password prompt
 
 <li>dolphin emulator windows 4k and roms</li>
 
+<li>Dory 2.0 on Arch Linux (AMD GPU)</li>
+
 <li>Download cooler news archive with resume</li>
 
 <li>Download link</li>
@@ -12716,7 +12718,7 @@ wettyoss/wetty                               latest             88a037bc5b60   1
 <div status="complete" title="$:/Import">
 <pre>The following tiddlers were imported:
 
-# [[Immich Upgrade Guide]]</pre>
+# [[Dory 2.0 on Arch Linux (AMD GPU)]]</pre>
 </div>
 <div title="$:/isEncrypted">
 <pre>no</pre>
@@ -27172,6 +27174,238 @@ Store EFB Copies to Texture Only: On
 Skip EFB Access from CPU: On
 
 Roms: https://www.romsgames.net/roms/nintendo-wii/</pre>
+</div>
+<div created="20261223114000000" modified="20261223114000000" tags="Linux Arch AI" title="Dory 2.0 on Arch Linux (AMD GPU)" type="text/vnd.tiddlywiki">
+<pre>Runs NVIDIA Nemotron-Labs Dory 2.0 4B with llama.cpp on an AMD card through ROCm. Worked on a Radeon RX 6900 XT (`gfx1030`) with ROCm 10.2 on 23 December 2026.
+
+''Why not Ollama?'' Ollama could not load Dory 2.0 on that date. It needs [[llama.cpp PR 32766|https://github.com/ggml-org/llama.cpp/pull/32766]] first. Once a normal llama.cpp or Ollama release supports Dory 2.0, use that instead of this guide.
+
+''Needs:'' about 6 GB of free disk space (more if ROCm is not installed) and about 8 GB of VRAM.
+
+! 1. Check what you have
+
+These commands change nothing.
+
+!! Graphics card
+
+```bash
+lspci | grep -Ei "vga|3d|display"
+```
+
+!! Missing packages
+
+```bash
+pacman -T base-devel git cmake openssl rocminfo hip-runtime-amd rocblas hipblas rocsolver
+```
+
+This prints ''only the packages you are missing''. No output means you have everything, so skip step 2.
+
+!! Disk space
+
+```bash
+df -h ~
+```
+
+!! Existing copy of Dory
+
+```bash
+ls -d ~/llama.cpp-dory
+find ~/.cache/huggingface -maxdepth 2 -iname "*dory*" 2&gt;/dev/null
+```
+
+If `llama.cpp-dory` already exists, skip the `git clone` line in step 3. If the model is listed, it will not be downloaded again.
+
+! 2. Install only what is missing
+
+Read the [[Arch news|https://archlinux.org/news/]] first, in case an update needs manual steps. Then replace `PACKAGES` with the names printed in step 1:
+
+```bash
+sudo pacman -Syu --needed PACKAGES
+```
+
+* `-Syu` updates the whole system too. This is the safe way on Arch.
+* Do not use `pacman -Sy PACKAGE`. Partial upgrades can break the system.
+* `--needed` skips packages that are already up to date.
+* Read the list before you press Y. Stop if it wants to remove something you use.
+* Reboot if the kernel or graphics driver was updated.
+
+!! Check that ROCm sees the card
+
+Open a new terminal, then run:
+
+```bash
+/opt/rocm/bin/rocminfo | grep gfx
+```
+
+A 6900 XT shows `gfx1030`. For another card, use its own code in step 3. Other cards are untested here.
+
+! 3. Build llama.cpp with Dory support
+
+Everything stays in one folder in your home directory. Nothing is installed into the system.
+
+```bash
+cd ~
+git clone --branch nemotron-academia https://github.com/shan18/llama.cpp.git llama.cpp-dory
+```
+
+```bash
+cd ~/llama.cpp-dory
+git checkout --detach c7a2009584dce855eb7dece379010e89f1ceb521
+```
+
+```bash
+HIPCXX=/opt/rocm/lib/llvm/bin/clang HIP_PATH=/opt/rocm cmake -S . -B build -DGGML_HIP=ON -DGPU_TARGETS=gfx1030 -DCMAKE_BUILD_TYPE=Release
+```
+
+```bash
+cmake --build build --target llama-server --parallel 16
+```
+
+* Took about 5 minutes on a Ryzen 7 5800X3D.
+* Set `--parallel` to your number of CPU threads. Use 4 if you run out of memory.
+* `loop not unrolled` warnings are harmless.
+* Success ends with `[100%] Built target llama-server`.
+
+!! Check the build
+
+```bash
+~/llama.cpp-dory/build/bin/llama-server --list-devices
+```
+
+Your card should be listed as `ROCm0`.
+
+! 4. Start Dory
+
+First make sure port 8081 is free. No output means it is:
+
+```bash
+ss -ltn | grep ":8081"
+```
+
+Then start it:
+
+```bash
+cd ~/llama.cpp-dory
+./build/bin/llama-server -hf netprojects/Nemotron-Labs-Dory2.0-4B-GGUF:Q8_0 \
+  --port 8081 --alias dory2 \
+  --jinja --reasoning off -fa on -ngl 999 -c 32768 \
+  -np 1 -b 512 -ub 512 --no-context-shift \
+  --temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 \
+  --override-kv "dory2.num_loops=int:2"
+```
+
+The first start downloads about 4.4 GB. Keep the terminal open and press `Ctrl+C` to stop.
+
+! 5. Test it
+
+Open http://localhost:8081 and ask:
+
+&lt;&lt;&lt;
+A train covers 180 km in 2.5 hours. What is its average speed?
+&lt;&lt;&lt;
+
+The answer should be ''72 km/h''. A 6900 XT gives about 32 tokens per second at 2 loops.
+
+! 6. Settings worth changing
+
+|!Setting |!What it does |
+|`--reasoning on` |Slower replies, better at math and logic |
+|`dory2.num_loops=int:1` |Fastest, least accurate |
+|`dory2.num_loops=int:2` |Good default |
+|`dory2.num_loops=int:4` |A little more accurate, clearly slower |
+|`-c 65536` |Longer chats, more VRAM |
+|`-c 16384` |Shorter chats, less VRAM |
+|`:Q4_K_M` instead of `:Q8_0` |Smaller 2.8 GB model, slightly less accurate |
+
+! 7. Optional: run it in the background
+
+Do this only after step 5 works.
+
+```bash
+mkdir -p ~/.config/systemd/user
+nano ~/.config/systemd/user/dory.service
+```
+
+Paste this and save:
+
+```ini
+[Unit]
+Description=Dory 2.0 local model
+
+[Service]
+WorkingDirectory=%h/llama.cpp-dory
+ExecStart=%h/llama.cpp-dory/build/bin/llama-server -hf netprojects/Nemotron-Labs-Dory2.0-4B-GGUF:Q8_0 --port 8081 --alias dory2 --jinja --reasoning off -fa on -ngl 999 -c 32768 -np 1 -b 512 -ub 512 --no-context-shift --temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 --override-kv dory2.num_loops=int:2
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+```
+
+Load it once with `systemctl --user daemon-reload`. After that:
+
+|!Action |!Command |
+|Start |`systemctl --user start dory` |
+|Stop and free VRAM |`systemctl --user stop dory` |
+|See the log |`journalctl --user -u dory -f` |
+|Start at every login |`systemctl --user enable dory` |
+
+! 8. Optional: use it in Open ~WebUI
+
+Go to Admin Panel, Settings, Connections, ~OpenAI API and press +.
+
+* URL: `http://localhost:8081/v1`
+* Key: `none`
+
+Then choose `dory2` in the model list. If Open ~WebUI runs in Docker, `localhost` will not reach your PC and the address needs changing.
+
+! 9. If something goes wrong
+
+|!Problem |!Try this |
+|`hipconfig` or `rocminfo` not found |Open a new terminal, or use the full path in `/opt/rocm/bin/` |
+|Build fails |Run the build again with `--parallel 1` and read the first line containing `error:` |
+|Build breaks after a ROCm update |Delete `~/llama.cpp-dory/build` and repeat the two `cmake` commands in step 3 |
+|Out of VRAM |Run `ollama ps`, stop loaded models, or use `-c 16384` |
+|Address already in use |Dory is already running, or change `--port` |
+|Crash or nonsense answers |Use the CPU build below |
+
+!! CPU build
+
+Slower, but does not use ROCm:
+
+```bash
+cd ~/llama.cpp-dory
+cmake -B build-cpu -DCMAKE_BUILD_TYPE=Release
+cmake --build build-cpu --target llama-server --parallel 16
+```
+
+Start it with the command from step 4, using `./build-cpu/bin/llama-server` and leaving out `-ngl 999`.
+
+! 10. Remove Dory
+
+If you made the service, remove it first:
+
+```bash
+systemctl --user disable --now dory
+rm ~/.config/systemd/user/dory.service
+systemctl --user daemon-reload
+```
+
+Then delete the program and the model:
+
+```bash
+rm -rf ~/llama.cpp-dory
+rm -rf ~/.cache/huggingface/hub/models--netprojects--Nemotron-Labs-Dory2.0-4B-GGUF
+```
+
+Leave the ROCm packages alone if you use Ollama with your AMD card.
+
+! Sources
+
+* [[NVIDIA model page|https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF]]
+* [[Q8 and Q4 model files|https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-GGUF]]
+* [[llama.cpp build guide|https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md]]
+</pre>
 </div>
 <div tags="" title="Download cooler news archive with resume">
 <pre>```
