@@ -2168,6 +2168,8 @@ Error message and password prompt
 
 <li>TorrServer MatriX on unraid script</li>
 
+<li>tplay on Arch Linux</li>
+
 <li>TPlink revert to original firmware (stripping) v1</li>
 
 <li>Transfer http android file server</li>
@@ -12724,7 +12726,7 @@ wettyoss/wetty                               latest             88a037bc5b60   1
 <div status="complete" title="$:/Import">
 <pre>The following tiddlers were imported:
 
-# [[Backup and restore uncensored Qwen 4]]</pre>
+# [[tplay on Arch Linux]]</pre>
 </div>
 <div title="$:/isEncrypted">
 <pre>no</pre>
@@ -74120,6 +74122,166 @@ chmod +x /mnt/user/n5105/TorrServer/TorrServer
 # Run TorrServer with your config location
 /mnt/user/n5105/TorrServer/TorrServer  -p 8888 -d /mnt/user/n5105/
 ```
+</pre>
+</div>
+<div created="20261225120000000" modified="20261225120000000" tags="Guide Linux Arch" title="tplay on Arch Linux" type="text/vnd.tiddlywiki">
+<pre>\rules except wikilink dash
+''tplay'' plays videos, images, webcams and YouTube links as ASCII art in the terminal, with sound. All commands are for the ''fish'' shell.
+
+|!Tested on|Arch Linux, OpenSSL 4.1, December 2026|
+|!Version|tplay 0.13.0, built with `cargo`|
+|!YouTube|yt-dlp with Deno|
+
+!! Why not the AUR package?
+
+The AUR package `tplay-git` and a plain `cargo install tplay` both fail on Arch since the move to OpenSSL 4:
+
+&lt;&lt;&lt;
+This crate is only compatible with OpenSSL (version 1.1.0, 1.1.1, or 3.x) ... a different version of OpenSSL was found.
+&lt;&lt;&lt;
+
+tplay uses `openssl-sys 0.9.113`, which only accepts OpenSSL 3. Arch keeps OpenSSL 3 as the separate package `openssl-3`, so this guide builds tplay against that. Your system's OpenSSL 4 is not touched.
+
+Once tplay updates to a newer `openssl-sys`, `yay -S tplay-git` should work again and this guide is no longer needed.
+
+!! 1. Install the programs
+
+```
+sudo pacman -S --needed openssl-3 rust ffmpeg mpv clang pkgconf yt-dlp deno
+```
+
+|!Package|!Why|
+|`openssl-3`|The OpenSSL version tplay can be built with|
+|`rust`|The compiler (`cargo`). No need for rustup.|
+|`ffmpeg`, `mpv`|Video decoding, sound and subtitles|
+|`clang`, `pkgconf`|Needed by the build|
+|`yt-dlp`|Downloads YouTube videos (optional)|
+|`deno`|Lets yt-dlp solve YouTube's JavaScript challenge. Without it YouTube offers only thumbnails.|
+
+!! 2. Build tplay
+
+Paste this as one block. It finds where `openssl-3` keeps its files and builds against them:
+
+```
+set h (pacman -Ql openssl-3 | awk '/\/openssl\/opensslv\.h$/ {print $2}')
+set ssl (pacman -Ql openssl-3 | awk '/\/libssl\.so\.3$/ {print $2}')
+set crypto (pacman -Ql openssl-3 | awk '/\/libcrypto\.so\.3$/ {print $2}')
+echo "headers: $h"; echo "libssl:  $ssl"
+
+mkdir -p ~/.cache/openssl3-link
+ln -sf $ssl ~/.cache/openssl3-link/libssl.so
+ln -sf $crypto ~/.cache/openssl3-link/libcrypto.so
+
+env OPENSSL_INCLUDE_DIR=(path dirname (path dirname $h)) \
+    OPENSSL_LIB_DIR=$HOME/.cache/openssl3-link \
+    OPENSSL_NO_PKG_CONFIG=1 \
+    RUSTFLAGS="-C link-arg=-Wl,-rpath,"(path dirname $ssl) \
+    cargo install tplay
+```
+
+* Both `echo` lines must print a path. If one is empty, stop: the `openssl-3` package has changed.
+* The two links let the build find OpenSSL 3 under the usual names.
+* `rpath` stores the OpenSSL 3 folder in the program, so tplay finds the right library when it runs.
+
+!! 3. Make the command available
+
+Run once:
+
+```
+fish_add_path ~/.cargo/bin
+```
+
+Check it:
+
+```
+ldd ~/.cargo/bin/tplay | grep -E 'ssl|crypto'
+tplay --help
+```
+
+The `ldd` line must show `libssl.so.3` and `libcrypto.so.3`.
+
+!! 4. Check YouTube support
+
+```
+yt-dlp -F 'https://www.youtube.com/watch?v=iDOSz1rE4O0'
+```
+
+It works if the output contains `Solving JS challenges using deno` and a list of video formats such as 720p and 1080p. If it says `n challenge solving failed` and lists only images, see Troubleshooting.
+
+!! 5. Use it
+
+Put links in ''single quotes''. Otherwise fish can read the `&amp;` in a link like `...&amp;t=291s` as a command symbol.
+
+|!What|!Command|
+|Local video|`tplay ~/Videos/clip.mp4`|
+|Image or GIF|`tplay ~/Pictures/photo.png`|
+|YouTube|`tplay 'https://www.youtube.com/watch?v=iDOSz1rE4O0&amp;t=291s'`|
+|Webcam|`tplay /dev/video0`|
+|Stream|`tplay rtsp://...` (also `udp://`, `srt://`, `rtmp://`)|
+
+|!Option|!Meaning|
+|`-g`|Grayscale|
+|`-s`|Stretch to fill the window|
+|`-l`|Loop|
+|`-x`|Exit when finished|
+|`-f`|Frames per second|
+|`-c`|Character map|
+|`-b`|Browser to read YouTube cookies from|
+
+tplay reads your Firefox cookies for YouTube, so videos that need a sign-in work too.
+
+!! Keys while playing
+
+|!Key|!Action|
+|`space`|Pause / continue|
+|`q`|Quit|
+|`←` `→`|Seek 5 seconds|
+|`j` `l`|Seek 10 seconds|
+|`↑` `↓`|Volume|
+|`m`|Mute|
+|`0`-`9`|Change the characters the picture is drawn with|
+|`g`|Grayscale / colour|
+|`[` `]`|Speed -/+ 0.25x|
+|`,` `.`|Speed -/+ 0.1x|
+|`\`|Normal speed|
+|`c`|Next subtitle track|
+|`C`|Subtitles on / off|
+
+''Sharper picture:'' each character is one pixel, so use a big terminal window and a small font. Most terminals zoom out with `Ctrl+-`.
+
+!! Troubleshooting
+
+|!Problem|!Fix|
+|`This crate is only compatible with OpenSSL ... 3.x`|You ran a plain `cargo install tplay` or `yay -S tplay-git`. Use the build block in step 2.|
+|An `echo` line in step 2 is empty|Run `pacman -Ql openssl-3 | grep -E 'opensslv|libssl'` and adjust the paths|
+|`tplay: command not found`|Run `fish_add_path ~/.cargo/bin` and open a new terminal|
+|`libssl.so.3: cannot open shared object file`|`openssl-3` was removed, or the build missed the `rpath` line. Reinstall `openssl-3` or repeat step 2.|
+|YouTube: `n challenge solving failed`, `Only images are available`|Install `deno`. If it still fails, run `echo '--remote-components ejs:npm' &gt;&gt; ~/.config/yt-dlp/config`|
+|YouTube: `Requested format is not available`|Same as above, then update yt-dlp with the system: `sudo pacman -Syu`|
+|Blurry picture|Bigger window, smaller font|
+
+!! Update or remove
+
+''Update:'' run the build block from step 2 again, with `cargo install tplay --force` in place of `cargo install tplay`. A plain `cargo install` hits OpenSSL 4 again.
+
+''Remove:''
+
+```
+cargo uninstall tplay
+rm -r ~/.cache/openssl3-link
+```
+
+Remove `openssl-3`, `deno` and `yt-dlp` only if nothing else uses them:
+
+```
+sudo pacman -Rs openssl-3 deno yt-dlp
+```
+
+!! Sources
+
+* [[tplay on GitHub|https://github.com/maxcurzi/tplay]]
+* [[yt-dlp: JavaScript challenges (EJS)|https://github.com/yt-dlp/yt-dlp/wiki/EJS]]
+* [[Arch Linux: OpenSSL 4 rebuild|https://archlinux.org/todo/openssl-4-rebuild/]]
 </pre>
 </div>
 <div tags="" title="TPlink revert to original firmware (stripping) v1">
