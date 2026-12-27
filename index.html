@@ -1398,6 +1398,8 @@ Error message and password prompt
 
 <li>nala package manager v2</li>
 
+<li>Nano Heretic - run and backup guide</li>
+
 <li>NanoPI R4S fix WAN and LAN Network leds</li>
 
 <li>nanopi r4s opensense opnsense pfsense v2</li>
@@ -12726,7 +12728,7 @@ wettyoss/wetty                               latest             88a037bc5b60   1
 <div status="complete" title="$:/Import">
 <pre>The following tiddlers were imported:
 
-# [[tplay on Arch Linux]]</pre>
+# [[Nano Heretic - run and backup guide]]</pre>
 </div>
 <div title="$:/isEncrypted">
 <pre>no</pre>
@@ -46456,6 +46458,215 @@ Show installation history and undoing installation step:
  nala history info 4
 
  sudo nala history undo 4
+```
+</pre>
+</div>
+<div created="20261227120000000" modified="20261227120000000" tags="AI [[Local models]] Linux" title="Nano Heretic - run and backup guide" type="text/vnd.tiddlywiki">
+<pre>\rules except wikilink
+Uncensored Mistral 5 Nano (Heretic, 3-bit) running locally with llama.cpp and Vulkan. Text only, reasoning off.
+
+|!Item |!Value |
+|PC |Ryzen 5800X3D, RX 6900 XT 16 GB, 80 GB RAM |
+|System |Arch Linux, fish shell |
+|Model |`NemoChonk-Nano-95B-A7B-Heretic`, `IQ3_XXS`, 39 GB |
+|Engine |llama.cpp build b13729, Vulkan |
+|Speed |''31 tok/s'' |
+|Chat page |http://localhost:8081 |
+
+! Daily use
+
+Start it:
+
+```
+nanoai
+```
+
+Wait until it says the server is listening, then open http://localhost:8081. Leave the terminal open. Press `Ctrl+C` in it to stop the model and free the VRAM.
+
+Do not run a model in Ollama at the same time. Two models do not fit in 16 GB of VRAM, and the desktop will freeze.
+
+! Set it up from scratch
+
+If you have the offline backup, use ''Restore from the backup'' below instead.
+
+!! 1. Install the packages
+
+```
+sudo pacman -Syu --needed ollama ollama-rocm vulkan-radeon vulkan-icd-loader rsync
+sudo systemctl enable --now ollama
+ollama --version
+```
+
+Ollama must be 0.40.25 or newer. It is used here to download the model and as a second way to run it.
+
+!! 2. Download the model
+
+```
+ollama pull hf.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic-GGUF:IQ3_XXS
+```
+
+The main model file ends up here:
+
+```
+/var/lib/ollama/blobs/sha256-d452d03562f624aa9f477f79e9b08a0da898cb0d9795b37921bed31c471c207c
+```
+
+The long code in the name is also the file's SHA-256 checksum. If the author updates the model, the code will be different.
+
+!! 3. Download llama.cpp
+
+Arch's own `llama-cpp` 1.2.0 was too old for this model, so use a build from the project itself (b13465 or newer):
+
+```
+mkdir -p ~/llama; and cd ~/llama
+curl -fL https://github.com/ggml-org/llama.cpp/releases/download/b13729/llama-b13729-bin-ubuntu-vulkan-x64.tar.gz | tar xz
+~/llama/llama-b13729/llama-server --list-devices
+```
+
+The last command should list the RX 6900 XT.
+
+!! 4. Create the nanoai command
+
+```
+function nanoai
+    ollama stop nano-text 2&gt;/dev/null
+    sleep 5
+    set -l bin (find ~/llama -name llama-server -type f | head -n 1)
+    $bin -m /var/lib/ollama/blobs/sha256-d452d03562f624aa9f477f79e9b08a0da898cb0d9795b37921bed31c471c207c --alias nano -ngl 99 -cmoe --moe-cache-fit --fit-target 4096 -c 16384 -np 1 --jinja --reasoning-budget 0 --temp 1.0 --top-p 1.0 --min-p 0.005 --port 8081 $argv
+end
+funcsave nanoai
+```
+
+|!Setting |!What it does |
+|`-ngl 99 -cmoe` |Keeps the main layers on the GPU and the experts in RAM |
+|`--moe-cache-fit` |Keeps the most-used experts on the GPU. This raised the speed from about 22 to 31 tok/s |
+|`--fit-target 4096` |Leaves about 4 GB of VRAM free. With 2048, the cache was too big for the card and it would not start |
+|`-c 16384` |How much text the model can remember at once |
+|`--reasoning-budget 0` |Turns reasoning off |
+|`--port 8081` |Port 8080 was already in use |
+
+!! 5. Check the VRAM
+
+```
+for f in /sys/class/drm/card*/device/mem_info_vram_{used,total}; echo $f (math -s1 (cat $f) / 1073741824) GB; end
+```
+
+If it is nearly full and the desktop stutters, close other apps that use the GPU.
+
+! Second option: Ollama
+
+This also works, at about 26 tok/s, but the model thinks out loud before it answers.
+
+!! 1. Leave VRAM free for the desktop
+
+```
+sudo mkdir -p /etc/systemd/system/ollama.service.d
+printf '%s\n' '[Service]' 'Environment="LLAMA_ARG_FIT_TARGET=4096"' | sudo tee /etc/systemd/system/ollama.service.d/desktop.conf
+sudo systemctl daemon-reload
+sudo systemctl restart ollama
+```
+
+!! 2. Create the text-only model
+
+The image part took about 4 GB of VRAM and caused crashes, so this leaves it out.
+
+```
+mkdir -p ~/nano; and cd ~/nano
+printf '%s\n' \
+  'FROM hf.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic-GGUF:IQ3_XXS' \
+  'PARAMETER temperature 1.0' \
+  'PARAMETER top_p 1.0' \
+  'PARAMETER min_p 0.005' \
+  'PARAMETER num_ctx 16384' \
+  'PARAMETER num_batch 256' &gt; Modelfile
+ollama create nano-heretic -f Modelfile
+
+set files (ollama show nano-heretic --modelfile | string match -r '^FROM /.*' | string replace 'FROM ' '')
+set big (sudo ls -S $files | head -n 1)
+begin; echo "FROM $big"; ollama show nano-heretic --modelfile | string match -rv '^FROM '; end &gt; Modelfile-text
+sudo ollama create nano-text -f Modelfile-text
+```
+
+!! 3. Run it
+
+```
+ollama run nano-text
+```
+
+Use `nano-text`, not `nano-heretic`. Do not add `--think`, because `nano-text` does not support it.
+
+Keep `nano-text` installed. `nanoai` reads the same model file, and removing the models from Ollama can delete it.
+
+! Back up for offline use
+
+The backup goes to `/mnt/n5105/Backup/ai-uncensored` and needs about 40 GB.
+
+!! 1. Check the drive
+
+```
+findmnt -T /mnt/n5105/Backup
+df -h /mnt/n5105/Backup
+```
+
+`TARGET` must not be `/`. If it is, the drive is not mounted, and the backup would fill the system disk.
+
+!! 2. Copy everything
+
+```
+set dest /mnt/n5105/Backup/ai-uncensored
+set hash d452d03562f624aa9f477f79e9b08a0da898cb0d9795b37921bed31c471c207c
+mkdir -p $dest
+rsync -t --partial --info=progress2 /var/lib/ollama/blobs/sha256-$hash $dest/nano-heretic-IQ3_XXS.gguf
+tar czf $dest/llama-b13729-vulkan.tar.gz -C ~/llama llama-b13729
+cp ~/.config/fish/functions/nanoai.fish $dest/
+cp ~/nano/Modelfile-text $dest/
+```
+
+If the big copy is interrupted, run the `rsync` line again.
+
+!! 3. Verify the copy
+
+```
+cd $dest
+echo "$hash  nano-heretic-IQ3_XXS.gguf" &gt; SHA256SUMS
+sha256sum llama-b13729-vulkan.tar.gz nanoai.fish Modelfile-text &gt;&gt; SHA256SUMS
+sha256sum -c SHA256SUMS
+ls -lh
+```
+
+Every line must say `OK`. The model takes a while, because all 39 GB are read back.
+
+Save a copy of this guide in the same folder.
+
+! Restore from the backup
+
+This works without internet and without Ollama. The PC needs a Vulkan driver (`vulkan-radeon` and `vulkan-icd-loader` for AMD on Arch) and about 40 GB of free space.
+
+!! 1. Copy the files back
+
+```
+set src /mnt/n5105/Backup/ai-uncensored
+mkdir -p ~/models ~/llama ~/.config/fish/functions
+rsync -t --partial --info=progress2 $src/nano-heretic-IQ3_XXS.gguf ~/models/
+tar xzf $src/llama-b13729-vulkan.tar.gz -C ~/llama
+cp $src/nanoai.fish ~/.config/fish/functions/
+```
+
+!! 2. Point nanoai at the restored file
+
+```
+sed -i "s|-m [^ ]*|-m $HOME/models/nano-heretic-IQ3_XXS.gguf|" ~/.config/fish/functions/nanoai.fish
+grep -o -- '-m [^ ]*' ~/.config/fish/functions/nanoai.fish
+```
+
+The last command should show the path in your `models` folder.
+
+!! 3. Start it
+
+Open a new terminal and run:
+
+```
+nanoai
 ```
 </pre>
 </div>
