@@ -554,6 +554,8 @@ Error message and password prompt
 
 <li>convert vmdk to vhd for ventoy linux boot v2</li>
 
+<li>Cooler archive - backup and maintenance guide</li>
+
 <li>Copilot CLI arch linux AI - subscription based</li>
 
 <li>Copilot CLI free  CachyOS arch Linux -working</li>
@@ -12730,7 +12732,7 @@ wettyoss/wetty                               latest             88a037bc5b60   1
 <div status="complete" title="$:/Import">
 <pre>The following tiddlers were imported:
 
-# [[Nano Heretic - run and backup guide]]</pre>
+# [[Cooler archive - backup and maintenance guide]]</pre>
 </div>
 <div title="$:/isEncrypted">
 <pre>no</pre>
@@ -23316,6 +23318,305 @@ ventoy boot info:
 https://www.ventoy.net/en/plugin_vtoyboot.html
 
 download ventoy linux boot plugin to run in guest: https://github.com/ventoy/vtoyboot/releases
+</pre>
+</div>
+<div created="20261231080000000" modified="20261231080000000" tags="manual linux backup cooler" title="Cooler archive - backup and maintenance guide" type="text/vnd.tiddlywiki">
+<pre>\rules except wikilink
+
+A local copy of the Cooler computer magazine (`cooler-online.com`, Irkutsk, 1998-2009). It was saved with wget in December 2025, then completed from the Wayback Machine and repaired in December 2026.
+
+Commands are for the ''fish'' shell on Linux unless marked otherwise.
+
+!! Quick reference
+
+|!I want to... |!Go to |
+|Read the archive |Section 2 (Linux) or 3 (Windows) |
+|See what is missing |Section 4 |
+|Get missing files from the Wayback Machine |Section 5 |
+|Fix links, arrows, errors and videos |Section 6 |
+|Undo a change |Section 7 |
+|Make a second copy, or check for damage |Section 8 |
+
+!! Rules that protect the archive
+
+* ''Do not run the old wget command into this folder again.'' It would replace repaired pages with the live site's MySQL error pages.
+* ''Do not copy the loose files to an NTFS disk.'' Some names contain `?`, which Windows does not allow, and chkdsk moves such files to `found.000`. Copy the packed `.tar.gz` instead.
+* ''Do the maintenance on Linux.'' Windows is fine for reading.
+* ''Make a second copy before every update'' (section 8).
+
+!! What is where
+
+|!Item |!Location |
+|Archive |`/mnt/n5105/Backup/Documents/cooler` |
+|The site itself |`/mnt/n5105/Backup/Documents/cooler/cooler-online.com` |
+|Tools, reports and page backups |`/mnt/n5105/Backup/Documents/cooler_tools` |
+|Server |Unraid, `192.168.1.7`, NFS |
+
+|!Tool |!What it does |!Changes the archive? |
+|`cooler_check.py` |Counts pages and lists missing files |No |
+|`cooler_wayback.py` |Finds and downloads missing files |Only adds files, never replaces one |
+|`cooler_links.py` |Points links at the local copies |Yes, after a backup |
+|`cooler_fix_pages.py` |Removes MySQL errors, fixes the arrows, updates old video players |Yes, after a backup |
+
+!! 1. One-time setup
+
+Wait until any running download has finished. This collects the tools and page backups in one folder on Unraid:
+
+```
+set -U COOLER /mnt/n5105/Backup/Documents/cooler
+set -U COOLER_TOOLS /mnt/n5105/Backup/Documents/cooler_tools
+
+mkdir -p $COOLER_TOOLS/page_backups
+cp ~/Downloads/cooler_check.py ~/Downloads/cooler_wayback.py $COOLER_TOOLS/
+cp ~/Downloads/cooler_links.py ~/Downloads/cooler_fix_pages.py $COOLER_TOOLS/
+cp ~/cooler_backup/*.tar.gz $COOLER_TOOLS/page_backups/
+ln -sT $COOLER/cooler-online.com $COOLER_TOOLS/cooler_recovered
+ls -la $COOLER_TOOLS
+```
+
+`set -U` is remembered by fish, so the two names also work in later sessions.
+
+`cooler_recovered` is a ''link to the real archive'', so downloads go straight into it. To remove it, use `rm cooler_recovered` with no `-r` and no slash at the end.
+
+!! 2. Read it on Linux
+
+A local web server is needed for YouTube videos. Pages opened directly as files mostly work, but videos do not.
+
+```
+python3 -m http.server 8000 --bind 127.0.0.1 --directory $COOLER/cooler-online.com
+```
+
+Open http://localhost:8000 and press Ctrl+C in the terminal to stop.
+
+''Shortcut:'' create a `cooler` command once:
+
+```
+function cooler
+    xdg-open http://localhost:8000 &amp;
+    python3 -m http.server 8000 --bind 127.0.0.1 --directory $COOLER/cooler-online.com
+end
+funcsave cooler
+```
+
+After that, type `cooler`. If the page opens before the server is ready, reload it.
+
+''Open it from other devices at home:'' replace `127.0.0.1` with `0.0.0.0`, then go to `http://` + this PC's address + `:8000`. Anyone on the network can read it while it runs. Do not forward this port to the internet.
+
+!! 3. Read it on Windows (PowerShell)
+
+!!! Easiest: use the server on the Linux PC
+
+Start it with `0.0.0.0` as above and open the address in the Windows browser. Nothing to install, and every page works.
+
+!!! Run the server on Windows
+
+Install Python once, then open a new PowerShell window:
+
+```
+winget install --id Python.Python.3.13 -e
+```
+
+Connect the Unraid share. This assumes it is shared over SMB as `n5105`:
+
+```
+net use Z: \\192.168.1.7\n5105
+```
+
+Start the server and open the site:
+
+```
+$site = "Z:\Backup\Documents\cooler\cooler-online.com"
+Test-Path "$site\index.html"
+Start-Process "http://localhost:8000"
+py -m http.server 8000 --bind 127.0.0.1 --directory $site
+```
+
+`Test-Path` should print `True`. Press Ctrl+C to stop.
+
+* If `py` is not found, use `python` instead.
+* Use the same kind of window for `net use` and the server. A drive connected in a normal window is not visible in an administrator window.
+* Comment pages may not open, because their names contain `?`. News pages and pictures are not affected.
+
+!!! Use a packed copy without Unraid
+
+```
+New-Item -ItemType Directory -Force C:\Cooler
+tar -xzf D:\cooler_archive.tar.gz -C C:\Cooler
+py -m http.server 8000 --bind 127.0.0.1 --directory C:\Cooler\cooler\cooler-online.com
+```
+
+Change `D:\` to where the file is. Windows may report errors for names containing `?`. Those are the comment pages.
+
+!! 4. Check the archive
+
+This only reads:
+
+```
+cd $COOLER_TOOLS
+python3 cooler_check.py $COOLER .
+```
+
+It prints a summary and saves:
+
+|!File |!Contents |
+|`cooler_report.txt` |Full lists of missing, empty and possibly cut-off files |
+|`cooler_missing_urls.txt` |Addresses of missing pages and pictures, without comments |
+
+''State on 31 December 2026'', before the last download round:
+
+|!Item |!Count |
+|Files |7,731 (236 MB) |
+|News pages |870 saved, 7 missing |
+|Pictures missing |3,466 |
+|Comment pages missing |3,298 |
+|MySQL error pages |0 |
+
+* The news count should ''never go down''. If it does, stop and restore from the second copy.
+* The missing count can go ''up'' after an update, because new pages link to more files.
+
+!! 5. Update from the Wayback Machine
+
+''Step 1.'' Make a second copy (section 8), then update the missing list:
+
+```
+cd $COOLER_TOOLS
+python3 cooler_check.py $COOLER .
+```
+
+''Step 2.'' See what is available. This downloads nothing:
+
+```
+python3 cooler_wayback.py cooler_missing_urls.txt .
+```
+
+''Step 3.'' Download. It waits 3 seconds between files, so 1,000 files take about an hour or more:
+
+```
+systemd-inhibit --what=sleep:idle python3 cooler_wayback.py cooler_missing_urls.txt . --download
+```
+
+Ctrl+C is safe. Run the same command to continue, and once more at the end to retry failures.
+
+''Step 4.'' Look at what failed:
+
+```
+sed 's/.*  //' cooler_wayback_failed.txt | sort | uniq -c | sort -rn
+```
+
+''Step 5.'' Repair the new pages (section 6), then check again (section 4). Repeat from step 1 if the check finds many new missing files. Stop when a round brings back only a few.
+
+''How often:'' once or twice a year is enough. The old site does not change, but the Wayback Machine sometimes makes more copies available.
+
+!! 6. Fix links and pages
+
+Run both tools after every download, ''in this order''. The first one changes the `cooler-online.ru` links, and the second one puts them back.
+
+Preview, which changes nothing:
+
+```
+cd $COOLER_TOOLS
+python3 cooler_links.py $COOLER/cooler-online.com page_backups
+python3 cooler_fix_pages.py $COOLER/cooler-online.com page_backups
+```
+
+Apply:
+
+```
+python3 cooler_links.py $COOLER/cooler-online.com page_backups --apply
+python3 cooler_fix_pages.py $COOLER/cooler-online.com page_backups --apply
+```
+
+Both can be run again safely. The second preview may be higher after the first tool has been applied. When everything is done, `cooler_fix_pages.py` prints `Pages to change: 0`. `cooler_links.py` may keep listing a few pages with `cooler-online.ru` links, which is normal.
+
+Press Ctrl+Shift+R in the browser to see the changes.
+
+!! 7. Undo
+
+Each `--apply` saves the original pages first:
+
+* `cooler_pages_before_DATE.tar.gz` from `cooler_links.py`
+* `cooler_pages_before_fix_DATE.tar.gz` from `cooler_fix_pages.py`
+
+List them, newest first:
+
+```
+ls -t $COOLER_TOOLS/page_backups
+```
+
+Restore one, using the real file name:
+
+```
+tar -xzf $COOLER_TOOLS/page_backups/FILE_NAME.tar.gz -C $COOLER/cooler-online.com
+```
+
+''Always undo the newest first'', then the next one back. Each backup holds only the pages that were changed in that step.
+
+!! 8. Second copy and damage check
+
+Many of these files no longer exist on the live site, so keep at least one copy off Unraid.
+
+!!! Pack and copy
+
+```
+tar -czf ~/cooler_archive.tar.gz -C /mnt/n5105/Backup/Documents cooler cooler_tools
+gzip -t ~/cooler_archive.tar.gz; and echo "Archive OK"
+```
+
+Copy it to another healthy disk and compare. Change the path to your disk, and do not use 5TB_Bad:
+
+```
+cp ~/cooler_archive.tar.gz /mnt/LSW/share/4TB_BOX/
+cmp ~/cooler_archive.tar.gz /mnt/LSW/share/4TB_BOX/cooler_archive.tar.gz; and echo "Copy OK"
+```
+
+!!! Restore from it
+
+Unpack to a new folder first, and look at it before replacing anything:
+
+```
+mkdir -p ~/cooler_restore
+tar -xzf ~/cooler_archive.tar.gz -C ~/cooler_restore
+```
+
+!!! Detect damaged files
+
+Save a checksum of every file after each update:
+
+```
+cd $COOLER
+find . -type f -print0 | sort -z | xargs -0 sha256sum &gt; $COOLER_TOOLS/checksums.txt
+```
+
+Check them once or twice a year:
+
+```
+cd $COOLER
+sha256sum -c --quiet $COOLER_TOOLS/checksums.txt; and echo "All files OK"
+```
+
+`FAILED` means a file has changed. That is expected if pages were repaired since the checksums were saved. Otherwise, restore that file from the second copy.
+
+!! 9. Problems
+
+|!What you see |!Meaning and fix |
+|`503`, `504` or `429` |The Wayback Machine is busy. Let it retry, or try again in an hour |
+|`IncompleteRead`, always at the same byte |The archived copy itself is cut short. Not fixable |
+|`404` or `not an image` |That archived copy is bad. The tool tries other versions by itself |
+|`File exists` |A saved file has the name a folder needs. Rename the file, for example to `NAME_page.html`, and run the download again |
+|`501 ... login-js.php` in the server window |The old comment login box. Harmless |
+|`404` in the server window |That file is missing from the archive |
+|`Address already in use` |A server is already running. Use it, or change 8000 to 8001 |
+|Video does not play |Open the page through the local server. If it still fails, the video was probably removed |
+|Garbled Russian text |Firefox: View, Repair Text Encoding |
+|`archive09.html is not in that folder` |Give the `cooler-online.com` folder, not the one above it |
+|`Folder not found` |Unraid is not connected. Check with `findmnt -T /mnt/n5105` |
+
+!! 10. What is not included
+
+* ''Comments.'' The site's database was down when the copy was made. The saved comment pages contain only a note. The Wayback Machine may have some, but these tools skip them.
+* ''News after October 2009.'' The magazine moved to `cooler-online.ru`. The Wayback Machine lists about 12,000 addresses there. It needs its own download and folder.
+* ''Site functions.'' Search, login and other server programs do not work in a saved copy.
+* ''42 old Flash items'' that were not YouTube or Vimeo.
 </pre>
 </div>
 <div tags="" title="Copilot CLI arch linux AI - subscription based">
