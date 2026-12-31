@@ -45797,7 +45797,42 @@ https://serverfault.com/questions/1043216/gio-mount-says-volume-doesnt-implement
 https://psychcns.freshdesk.com/support/solutions/articles/43000532428-mount-smb-file-share-from-linux-using-gio</pre>
 </div>
 <div tags="" title="Mount samba in linux cifs, fix read only - noperm">
-<pre>```
+<pre>!!Password and user saved in file
+
+```
+sudo install -m 600 /dev/null /etc/cifs-lsw.cred
+
+ EDITOR=nano sudoedit /etc/cifs-lsw.cred
+```
+
+Add
+
+```
+username=sharicov
+password=YOUR_PASSWORD
+```
+
+
+
+```
+sudo mkdir -p /mnt/LSW
+sudo mount -t cifs '//127.0.0.1/C$' /mnt/LSW -o credentials=/etc/cifs-lsw.cred,port=5445,vers=3.1.1,uid=1000,gid=1000,soft,echo_interval=5
+```
+
+Unmount forced if share is unavailable:
+
+
+```
+sudo umount -l /mnt/LSW
+```
+
+
+
+
+!!Detailed flow
+With share check
+
+```
 sudo mount -t cifs -o vers=3.1.1,username=sharicov //192.168.1.44/usb /mnt/r4s/
 ```
 If needed install ''cifs-utils'' using apt or pacman
