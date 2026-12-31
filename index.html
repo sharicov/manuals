@@ -23320,7 +23320,7 @@ https://www.ventoy.net/en/plugin_vtoyboot.html
 download ventoy linux boot plugin to run in guest: https://github.com/ventoy/vtoyboot/releases
 </pre>
 </div>
-<div created="20261231080000000" modified="20261231080000000" tags="manual linux backup cooler" title="Cooler archive - backup and maintenance guide" type="text/vnd.tiddlywiki">
+<div created="20261231080000000" modified="20261231171600000" tags="manual linux backup cooler" title="Cooler archive - backup and maintenance guide" type="text/vnd.tiddlywiki">
 <pre>\rules except wikilink
 
 A local copy of the Cooler computer magazine (`cooler-online.com`, Irkutsk, 1998-2009). It was saved with wget in December 2025, then completed from the Wayback Machine and repaired in December 2026.
@@ -23462,17 +23462,37 @@ It prints a summary and saves:
 |`cooler_report.txt` |Full lists of missing, empty and possibly cut-off files |
 |`cooler_missing_urls.txt` |Addresses of missing pages and pictures, without comments |
 
-''State on 31 December 2026'', before the last download round:
+''Final state on 31 December 2026:''
 
 |!Item |!Count |
-|Files |7,731 (236 MB) |
+|Files |9,801 (304.4 MB) |
 |News pages |870 saved, 7 missing |
-|Pictures missing |3,466 |
+|Pictures missing |1,507 |
+|Other pages missing |46 |
+|Other files missing |172 |
 |Comment pages missing |3,298 |
 |MySQL error pages |0 |
 
+* About 6,700 files were recovered from the Wayback Machine in December 2026.
 * The news count should ''never go down''. If it does, stop and restore from the second copy.
 * The missing count can go ''up'' after an update, because new pages link to more files.
+
+!!! Make sure it is really on Unraid
+
+```
+findmnt -T $COOLER
+find $COOLER -type f | wc -l
+```
+
+`findmnt` should show `192.168.1.7:/mnt/user/n5105` and `nfs4`. If it shows only a local disk such as `/dev/nvme...`, Unraid is not connected.
+
+To check on the server itself, open the Unraid web terminal and run:
+
+```
+find /mnt/user/n5105/Backup/Documents/cooler -type f | wc -l
+```
+
+Both counts should be the same.
 
 !! 5. Update from the Wayback Machine
 
@@ -23489,13 +23509,15 @@ python3 cooler_check.py $COOLER .
 python3 cooler_wayback.py cooler_missing_urls.txt .
 ```
 
-''Step 3.'' Download. It waits 3 seconds between files, so 1,000 files take about an hour or more:
+''Step 3.'' Download, waiting 6 seconds between files. 1,000 files take about 2 hours:
 
 ```
-systemd-inhibit --what=sleep:idle python3 cooler_wayback.py cooler_missing_urls.txt . --download
+env WAYBACK_PAUSE=6 systemd-inhibit --what=sleep:idle python3 cooler_wayback.py cooler_missing_urls.txt . --download
 ```
 
 Ctrl+C is safe. Run the same command to continue, and once more at the end to retry failures.
+
+''If you see'' `Connection refused`, press Ctrl+C and wait at least an hour. If it happens again, wait longer and use `WAYBACK_PAUSE=10`. Do not run two copies at once.
 
 ''Step 4.'' Look at what failed:
 
@@ -23503,7 +23525,17 @@ Ctrl+C is safe. Run the same command to continue, and once more at the end to re
 sed 's/.*  //' cooler_wayback_failed.txt | sort | uniq -c | sort -rn
 ```
 
+If most are `404`, try other saved versions of those files. This is slower, about 30 seconds per file:
+
+```
+env WAYBACK_PAUSE=6 systemd-inhibit --what=sleep:idle python3 cooler_wayback.py cooler_missing_urls.txt . --download --deep
+```
+
+If the `downloaded` number stays at 0 after about 50 files, stop. There are no other versions.
+
 ''Step 5.'' Repair the new pages (section 6), then check again (section 4). Repeat from step 1 if the check finds many new missing files. Stop when a round brings back only a few.
+
+''Worth another try next time:'' 182 files that the Wayback Machine lists but could not deliver in December 2026, mostly in `pic25`, `pic26` and `pic30`. Two of them, `BIN/picturemark.zip` and `pic16/wires.jpg`, are cut short there.
 
 ''How often:'' once or twice a year is enough. The old site does not change, but the Wayback Machine sometimes makes more copies available.
 
@@ -23601,7 +23633,8 @@ sha256sum -c --quiet $COOLER_TOOLS/checksums.txt; and echo "All files OK"
 |!What you see |!Meaning and fix |
 |`503`, `504` or `429` |The Wayback Machine is busy. Let it retry, or try again in an hour |
 |`IncompleteRead`, always at the same byte |The archived copy itself is cut short. Not fixable |
-|`404` or `not an image` |That archived copy is bad. The tool tries other versions by itself |
+|`Connection refused` |Too many requests. Stop and wait at least an hour (section 5) |
+|`404` or `not an image` |That archived copy is bad. Try `--deep` (section 5) |
 |`File exists` |A saved file has the name a folder needs. Rename the file, for example to `NAME_page.html`, and run the download again |
 |`501 ... login-js.php` in the server window |The old comment login box. Harmless |
 |`404` in the server window |That file is missing from the archive |
